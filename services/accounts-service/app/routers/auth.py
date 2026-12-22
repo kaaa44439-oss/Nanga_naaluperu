@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, Depends
-from app.schemas.user import UserCreate, UserResponse, UserLogin
+from app.schemas.user import UserCreate, UserResponse, UserLogin, UserUpdate
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
@@ -61,3 +61,30 @@ def login(
 @router.get("/me", response_model=UserResponse)
 def get_user(current_user : User = Depends(get_current_user)):
     return current_user
+
+@router.patch("/user_update", response_model=UserResponse)
+def user_update(
+    user_id : int,
+    details : UserUpdate,
+    db : Session = Depends(get_db)
+):
+    user = db.query(User).filter(User.id == user_id).first()
+
+    if user is None:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+
+    updated_details = details.model_dump(exclude_unset=True)
+
+    for key , value in updated_details.items():
+        if key == "password":
+            setattr(user, key, hash_password(value))
+        else:
+            setattr(user, key, value)
+
+    db.commit()
+    db.refresh(user)
+
+    return user
