@@ -3,7 +3,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     APP_NAME : str = "Recall_Mind"
     DATABASE_URL : str
-    JWT_SECRET_KEY : str
+    JWT_PRIVATE_KEY_PATH: str = "keys/private_key.pem"
+    JWT_PUBLIC_KEY_PATH: str = "keys/public_key.pem"
 
     model_config = SettingsConfigDict(
         env_file=".env",
