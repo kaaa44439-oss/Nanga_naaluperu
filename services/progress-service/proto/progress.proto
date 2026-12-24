@@ -1,0 +1,25 @@
+
+syntax = "proto3";
+
+package recallmind;
+
+// Request sent by Content Service
+message QuizCompletionRequest {
+    string user_id = 1;
+    string quiz_id = 2;
+    string completed_at = 3;
+    string timezone = 4;
+}
+
+// Response returned by Progress Service
+message QuizCompletionResponse {
+    bool success = 1;
+    int32 current_streak = 2;
+    string message = 3;
+}
+
+// gRPC service definition
+service ProgressService {
+    rpc CompleteDailyQuiz (QuizCompletionRequest)
+        returns (QuizCompletionResponse);
+}
