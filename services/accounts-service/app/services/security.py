@@ -1,12 +1,12 @@
 from pwdlib import PasswordHash
 from datetime import datetime, timedelta, timezone
 from jose import jwt, JWTError
-from app.config import settings
 from fastapi.security import OAuth2PasswordBearer
 from fastapi import Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
+from app.jwt_keys import PRIVATE_KEY, PUBLIC_KEY
 
 password_hash = PasswordHash.recommended() # recommended is a class method that creates a PasswordHash instance with a recommended hashing algorithm.
 
@@ -25,7 +25,7 @@ def create_access_token(user_id : int):
         "exp" : expiration
     }
 
-    token = jwt.encode(payload, settings.JWT_SECRET_KEY, "HS256")
+    token = jwt.encode(payload, PRIVATE_KEY, algorithm="RS256")
 
     return token
 
@@ -33,7 +33,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
 def get_current_token(token : str = Depends(oauth2_scheme)):
     try:
-        extracted_token = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=["HS256"])
+        extracted_token = jwt.decode(token, PUBLIC_KEY, algorithms=["RS256"])
         user_id = extracted_token.get("sub")
         if user_id is None:
             raise HTTPException(
