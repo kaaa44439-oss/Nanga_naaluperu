@@ -1,6 +1,4 @@
-node_modules/
-coverage/
-*.log
+# Environment & secrets
 .env
 .env.*
 !.env.example
@@ -8,3 +6,22 @@ certs/
 *.key
 *.crt
 *.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Logs & OS/Editor
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
