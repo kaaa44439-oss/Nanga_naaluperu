@@ -1,4 +1,4 @@
-import json
+﻿import json
 import re
 from typing import Any
 import httpx
@@ -31,7 +31,6 @@ def _call_llm_json(prompt: str, system_prompt: str, temperature: float = 0.3) ->
             temperature=temperature,
         )
     except httpx.HTTPStatusError as exc:
-        # Some free OpenRouter endpoints reject response_format=json_object
         if exc.response.status_code == 400:
             raw = generate_text(
                 prompt=prompt,
@@ -155,6 +154,89 @@ def analyze_teach_back(
     return {
         "topic": topic,
         "analysis": analysis,
+        "sources": [
+            {"id": c.get("id"), "topic": c.get("topic"), "similarity": c.get("similarity")}
+            for c in chunks
+        ],
+    }
+
+
+def study_chat(
+    topic: str,
+    message: str,
+    history: list[dict[str, str]] | None = None,
+    quiz_count: int = 5,
+    difficulty: str = "medium",
+    match_count: int = 4,
+) -> dict[str, Any]:
+    chunks = retrieve_relevant_chunks(
+        query=f"{topic}: {message}",
+        match_count=match_count,
+        filter_topic=topic,
+    )
+    if not chunks:
+        chunks = retrieve_relevant_chunks(
+            query=f"{topic}: {message}",
+            match_count=match_count,
+        )
+
+    context = _format_context(chunks)
+
+    recent_history = (history or [])[-6:]
+    history_text = "\n".join(
+        f"{m.get('role', 'user').upper()}: {m.get('content', '')}"
+        for m in recent_history
+    ) or "None (first message)"
+
+    system_prompt = (
+        "You are RecallMind's interactive study tutor. "
+        "Base your teaching and quizzes strictly on the provided Reference Context. "
+        "Match the user's language (English or Tamil). "
+        "Always return strictly valid JSON with no extra text outside JSON."
+    )
+
+    prompt = (
+        f"Topic: {topic}\n"
+        f"Quiz Difficulty: {difficulty}\n"
+        f"Quiz Question Count (if quiz requested): {quiz_count}\n\n"
+        f"Reference Context (from uploaded document):\n{context}\n\n"
+        f"Conversation History:\n{history_text}\n\n"
+        f"Current User Message:\n{message}\n\n"
+        "Behavior Rules:\n"
+        "1. If the user wants to learn/study/understand the topic, asks a doubt, or this is the first message:\n"
+        "   - Set mode to 'explain'.\n"
+        "   - Give a clear, structured, easy-to-understand explanation from the Reference Context in 'reply'.\n"
+        "   - Put 3 to 5 crisp bullet takeaways in 'key_points'.\n"
+        "   - End 'reply' by asking if they understood and whether they want a quiz on this topic.\n"
+        "   - Set 'offer_quiz' to true and 'quiz' to [].\n"
+        "2. If the user asks for a quiz OR says yes/sure/ok after the assistant offered a quiz:\n"
+        "   - Set mode to 'quiz'.\n"
+        "   - Write a short friendly intro in 'reply'.\n"
+        f"   - Generate {quiz_count} multiple-choice questions grounded in the Reference Context inside 'quiz'.\n"
+        "   - Set 'offer_quiz' to false.\n\n"
+        "Return JSON with exactly these keys:\n"
+        '{"mode": "explain", "reply": "...", "key_points": ["..."], "offer_quiz": true, '
+        '"quiz": [{"question": "...", "options": ["A", "B", "C", "D"], "correct_answer": "...", "explanation": "..."}]}'
+    )
+
+    data = _call_llm_json(prompt, system_prompt, temperature=0.3)
+
+    if "reply" not in data:
+        data = {
+            "mode": "explain",
+            "reply": data.get("raw_response", "Could not generate a response."),
+            "key_points": [],
+            "offer_quiz": True,
+            "quiz": [],
+        }
+
+    return {
+        "topic": topic,
+        "mode": data.get("mode", "explain"),
+        "reply": data.get("reply", ""),
+        "key_points": data.get("key_points", []),
+        "offer_quiz": bool(data.get("offer_quiz", False)),
+        "quiz": data.get("quiz", []),
         "sources": [
             {"id": c.get("id"), "topic": c.get("topic"), "similarity": c.get("similarity")}
             for c in chunks
