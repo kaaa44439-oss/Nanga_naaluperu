@@ -35,4 +35,19 @@ class UserStreak(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(String, nullable=False, unique=True)
     current_streak = Column(Integer, default=0)
+    longest_streak = Column(Integer, default=0)
     last_completed_date = Column(Date, nullable=True)
+class StudySession(Base):
+    __tablename__ = "study_sessions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(String, nullable=False)
+    started_at = Column(DateTime, nullable=False)
+    ended_at = Column(DateTime, nullable=True)
+    duration_minutes = Column(Integer, default=0)
+class DailyGoal(Base):
+    __tablename__ = "daily_goals"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(String, nullable=False, unique=True)
+    target_minutes = Column(Integer, nullable=False, default=60)

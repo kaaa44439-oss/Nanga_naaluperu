@@ -153,10 +153,10 @@ def get_user_streak(user_id: str, db: Session = Depends(get_db)):
             status_code=404,
             detail="Streak not found for this user"
         )
-
     return {
         "user_id": user_streak.user_id,
         "current_streak": user_streak.current_streak,
+        "longest_streak": user_streak.longest_streak,
         "last_completed_date": str(user_streak.last_completed_date)
     }
 @app.get("/quiz-history/{user_id}")
@@ -345,4 +345,154 @@ def get_monthly_stats(
         "year": today.year,
         "total_quizzes_completed": total_quizzes,
         "total_flashcard_reviews": total_reviews
+    }
+
+@app.post("/study/start/{user_id}")
+def start_study_session(user_id: str, db: Session = Depends(get_db)):
+    session = models.StudySession(
+        user_id=user_id,
+        started_at=datetime.utcnow()
+    )
+
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+
+    return {
+        "message": "Study session started",
+        "session_id": session.id,
+        "started_at": session.started_at
+    }
+
+
+@app.put("/study/end/{session_id}")
+def end_study_session(session_id: int, db: Session = Depends(get_db)):
+    session = db.query(models.StudySession).filter(
+        models.StudySession.id == session_id
+    ).first()
+
+    if not session:
+        raise HTTPException(status_code=404, detail="Study session not found")
+
+    if session.ended_at is not None:
+        raise HTTPException(status_code=400, detail="Study session already ended")
+
+    session.ended_at = datetime.utcnow()
+
+    duration = session.ended_at - session.started_at
+    session.duration_minutes = int(duration.total_seconds() / 60)
+
+    db.commit()
+    db.refresh(session)
+
+    return {
+        "message": "Study session completed",
+        "session_id": session.id,
+        "duration_minutes": session.duration_minutes
+    }
+
+
+@app.get("/study/history/{user_id}")
+def get_study_history(user_id: str, db: Session = Depends(get_db)):
+    sessions = db.query(models.StudySession).filter(
+        models.StudySession.user_id == user_id
+    ).order_by(models.StudySession.started_at.desc()).all()
+
+    return sessions
+
+
+@app.get("/study/total/{user_id}")
+def get_total_study_time(user_id: str, db: Session = Depends(get_db)):
+    sessions = db.query(models.StudySession).filter(
+        models.StudySession.user_id == user_id,
+        models.StudySession.ended_at.isnot(None)
+    ).all()
+
+    total_minutes = sum(session.duration_minutes for session in sessions)
+
+    return {
+        "user_id": user_id,
+        "total_sessions": len(sessions),
+        "total_minutes": total_minutes,
+        "total_hours": round(total_minutes / 60, 2)
+    }
+@app.put("/goals/{user_id}")
+def set_daily_goal(
+    user_id: str,
+    target_minutes: int,
+    db: Session = Depends(get_db)
+):
+    if target_minutes <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Target minutes must be greater than zero"
+        )
+
+    goal = db.query(models.DailyGoal).filter(
+        models.DailyGoal.user_id == user_id
+    ).first()
+
+    if goal:
+        goal.target_minutes = target_minutes
+    else:
+        goal = models.DailyGoal(
+            user_id=user_id,
+            target_minutes=target_minutes
+        )
+        db.add(goal)
+
+    db.commit()
+    db.refresh(goal)
+
+    return {
+        "message": "Daily goal saved successfully",
+        "user_id": user_id,
+        "target_minutes": goal.target_minutes
+    }
+
+
+@app.get("/goals/{user_id}")
+def get_daily_goal(
+    user_id: str,
+    db: Session = Depends(get_db)
+):
+    goal = db.query(models.DailyGoal).filter(
+        models.DailyGoal.user_id == user_id
+    ).first()
+
+    if not goal:
+        raise HTTPException(
+            status_code=404,
+            detail="Daily goal not found. Set a goal first."
+        )
+
+    today = date.today()
+
+    sessions = db.query(models.StudySession).filter(
+        models.StudySession.user_id == user_id,
+        models.StudySession.ended_at.isnot(None),
+        models.StudySession.started_at >= datetime.combine(today, time.min),
+        models.StudySession.started_at < datetime.combine(
+            today + timedelta(days=1), time.min
+        )
+    ).all()
+
+    completed_minutes = sum(
+        session.duration_minutes for session in sessions
+    )
+
+    percentage = round(
+        (completed_minutes / goal.target_minutes) * 100, 2
+    )
+
+    return {
+        "user_id": user_id,
+        "date": today,
+        "target_minutes": goal.target_minutes,
+        "completed_minutes": completed_minutes,
+        "remaining_minutes": max(
+            goal.target_minutes - completed_minutes, 0
+        ),
+        "progress_percentage": min(percentage, 100),
+        "goal_completed": completed_minutes >= goal.target_minutes
     }
