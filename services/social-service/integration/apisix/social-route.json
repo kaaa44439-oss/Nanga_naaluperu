@@ -1,0 +1,14 @@
+{
+  "name": "RecallMind social service",
+  "uris": ["/social", "/social/*"],
+  "enable_websocket": true,
+  "labels": { "managed_by": "recallmind-social-integration" },
+  "plugins": {
+    "proxy-rewrite": { "regex_uri": ["^/social/?(.*)$", "/$1"] }
+  },
+  "upstream": {
+    "type": "roundrobin",
+    "scheme": "http",
+    "nodes": { "social-service:3004": 1 }
+  }
+}

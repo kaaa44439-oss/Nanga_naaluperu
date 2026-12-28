@@ -1,0 +1,12 @@
+# Optional: attach only social-service to an already-running gateway network.
+# This file does not create routes or change any gateway configuration.
+services:
+  social-service:
+    environment:
+      TRUST_PROXY_HOPS: 1
+    networks:
+      - gateway
+networks:
+  gateway:
+    external: true
+    name: ${APISIX_NETWORK_NAME:-api-gateway_apisix}
