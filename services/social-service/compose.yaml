@@ -1,0 +1,23 @@
+services:
+  social-service:
+    image: recallmind-social:1.2.1
+    build: .
+    init: true
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: 3004
+      JWT_ALGORITHM: RS256
+      JWT_PUBLIC_KEY_FILE: /run/accounts/public_key.pem
+      TRUST_PROXY_HOPS: 0
+    volumes:
+      - type: bind
+        source: ../accounts-service/keys/public_key.pem
+        target: /run/accounts/public_key.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - '127.0.0.1:4004:3004'
