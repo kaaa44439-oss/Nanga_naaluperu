@@ -496,3 +496,154 @@ def get_daily_goal(
         "progress_percentage": min(percentage, 100),
         "goal_completed": completed_minutes >= goal.target_minutes
     }
+@app.get("/remedial-cards/{user_id}")
+def get_remedial_cards(user_id: str, db: Session = Depends(get_db)):
+
+    cards = db.query(models.Card).filter(
+        models.Card.user_id == user_id
+    ).all()
+
+    remedial_cards = []
+
+    for card in cards:
+        failed_reviews = db.query(models.Review).filter(
+            models.Review.card_id == card.id,
+            models.Review.quality < 3
+        ).count()
+
+        if failed_reviews >= 2:
+            remedial_cards.append({
+                "card_id": card.id,
+                "content_id": card.content_id,
+                "failed_reviews": failed_reviews,
+                "message": "This card needs additional practice"
+            })
+
+    return {
+        "user_id": user_id,
+        "remedial_cards": remedial_cards,
+        "total_remedial_cards": len(remedial_cards)
+    }
+@app.get("/mastery/{user_id}")
+def get_mastery_insights(user_id: str, db: Session = Depends(get_db)):
+
+    cards = db.query(models.Card).filter(
+        models.Card.user_id == user_id
+    ).all()
+
+    total_quality = 0
+    total_reviews = 0
+    weak_cards = []
+    card_results = []
+
+    for card in cards:
+        reviews = db.query(models.Review).filter(
+            models.Review.card_id == card.id
+        ).all()
+
+        if not reviews:
+            continue
+
+        average_quality = sum(r.quality for r in reviews) / len(reviews)
+        mastery = round((average_quality / 5) * 100, 2)
+
+        total_quality += sum(r.quality for r in reviews)
+        total_reviews += len(reviews)
+
+        result = {
+            "card_id": card.id,
+            "content_id": card.content_id,
+            "mastery_percentage": mastery
+        }
+
+        card_results.append(result)
+
+        if average_quality < 3:
+            weak_cards.append(result)
+
+    overall_mastery = (
+        round((total_quality / (total_reviews * 5)) * 100, 2)
+        if total_reviews > 0 else 0
+    )
+
+    return {
+        "user_id": user_id,
+        "overall_mastery_percentage": overall_mastery,
+        "total_reviewed_cards": len(card_results),
+        "weak_cards": weak_cards,
+        "total_weak_cards": len(weak_cards),
+        "card_mastery": card_results
+    }
+@app.post("/knowledge-map/{user_id}")
+def add_knowledge_concept(
+    user_id: str,
+    concept_id: str,
+    concept_name: str,
+    parent_concept_id: str = None,
+    db: Session = Depends(get_db)
+):
+    concept = db.query(models.KnowledgeMap).filter(
+        models.KnowledgeMap.user_id == user_id,
+        models.KnowledgeMap.concept_id == concept_id
+    ).first()
+
+    if concept:
+        raise HTTPException(status_code=400, detail="Concept already exists")
+
+    new_concept = models.KnowledgeMap(
+        user_id=user_id,
+        concept_id=concept_id,
+        concept_name=concept_name,
+        parent_concept_id=parent_concept_id,
+        mastery_percentage=0
+    )
+
+    db.add(new_concept)
+    db.commit()
+    db.refresh(new_concept)
+
+    return new_concept
+
+
+@app.get("/knowledge-map/{user_id}")
+def get_knowledge_map(user_id: str, db: Session = Depends(get_db)):
+    concepts = db.query(models.KnowledgeMap).filter(
+        models.KnowledgeMap.user_id == user_id
+    ).all()
+
+    return {
+        "user_id": user_id,
+        "total_concepts": len(concepts),
+        "concepts": concepts
+    }
+@app.put("/knowledge-map/{user_id}/{concept_id}")
+def update_concept_mastery(
+    user_id: str,
+    concept_id: str,
+    mastery_percentage: float,
+    db: Session = Depends(get_db)
+):
+    if mastery_percentage < 0 or mastery_percentage > 100:
+        raise HTTPException(
+            status_code=400,
+            detail="Mastery must be between 0 and 100"
+        )
+
+    concept = db.query(models.KnowledgeMap).filter(
+        models.KnowledgeMap.user_id == user_id,
+        models.KnowledgeMap.concept_id == concept_id
+    ).first()
+
+    if not concept:
+        raise HTTPException(status_code=404, detail="Concept not found")
+
+    concept.mastery_percentage = mastery_percentage
+
+    db.commit()
+    db.refresh(concept)
+
+    return {
+        "message": "Concept mastery updated",
+        "concept_id": concept_id,
+        "mastery_percentage": concept.mastery_percentage
+    }

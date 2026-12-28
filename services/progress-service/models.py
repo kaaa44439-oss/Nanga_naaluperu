@@ -51,3 +51,13 @@ class DailyGoal(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(String, nullable=False, unique=True)
     target_minutes = Column(Integer, nullable=False, default=60)
+
+class KnowledgeMap(Base):
+    __tablename__ = "knowledge_map"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(String, nullable=False)
+    concept_id = Column(String, nullable=False)
+    concept_name = Column(String, nullable=False)
+    mastery_percentage = Column(Float, default=0)
+    parent_concept_id = Column(String, nullable=True)
