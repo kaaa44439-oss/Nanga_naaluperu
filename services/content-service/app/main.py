@@ -1,4 +1,4 @@
-﻿import io
+import io
 import os
 from typing import Any, Literal
 from dotenv import load_dotenv
@@ -7,12 +7,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
+from app.group2_routes import router as group2_router
 from app.rag.retriever import ingest_content, retrieve_relevant_chunks
-from app.services.agent_service import (
-    analyze_teach_back,
-    generate_learning_content,
-    study_chat,
-)
+from app.services.agent_service import study_chat
 
 load_dotenv(override=True)
 
@@ -25,6 +22,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Group 2 endpoints: POST /generate and POST /teach-back/analyze
+app.include_router(group2_router)
 
 
 class IngestRequest(BaseModel):
@@ -40,20 +40,6 @@ class RetrieveRequest(BaseModel):
     match_count: int = Field(default=4, ge=1, le=20)
     filter_topic: str | None = None
     min_similarity: float = Field(default=0.0, ge=0.0, le=1.0)
-
-
-class GenerateRequest(BaseModel):
-    topic: str = Field(..., min_length=1)
-    content_type: Literal["flashcards", "quiz", "summary"] = "flashcards"
-    count: int = Field(default=5, ge=1, le=20)
-    difficulty: Literal["easy", "medium", "hard"] = "medium"
-    match_count: int = Field(default=4, ge=1, le=10)
-
-
-class TeachBackRequest(BaseModel):
-    topic: str = Field(..., min_length=1)
-    user_explanation: str = Field(..., min_length=1)
-    match_count: int = Field(default=4, ge=1, le=10)
 
 
 class ChatMessage(BaseModel):
@@ -149,32 +135,6 @@ def retrieve(req: RetrieveRequest) -> dict[str, Any]:
             min_similarity=req.min_similarity,
         )
         return {"count": len(chunks), "chunks": chunks}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-
-
-@app.post("/generate")
-def generate(req: GenerateRequest) -> dict[str, Any]:
-    try:
-        return generate_learning_content(
-            topic=req.topic,
-            content_type=req.content_type,
-            count=req.count,
-            difficulty=req.difficulty,
-            match_count=req.match_count,
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-
-
-@app.post("/teach-back/analyze")
-def teach_back(req: TeachBackRequest) -> dict[str, Any]:
-    try:
-        return analyze_teach_back(
-            topic=req.topic,
-            user_explanation=req.user_explanation,
-            match_count=req.match_count,
-        )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
