@@ -7,6 +7,7 @@ class Card(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(String, nullable=False)
     content_id = Column(String, nullable=False)
+    concept_id = Column(String, nullable=True)
     next_review = Column(DateTime, nullable=True)
     interval = Column(Integer, default=0)
     ease_factor = Column(Float, default=2.5)

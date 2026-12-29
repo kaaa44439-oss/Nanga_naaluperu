@@ -30,8 +30,9 @@ def home():
 def create_card(card: schemas.CardCreate, db: Session = Depends(get_db)):
 
     new_card = models.Card(
-        user_id=card.user_id,
-        content_id=card.content_id
+    user_id=card.user_id,
+    content_id=card.content_id,
+    concept_id=card.concept_id
     )
 
     db.add(new_card)
@@ -82,8 +83,36 @@ def review_card(review: schemas.ReviewCreate, db: Session = Depends(get_db)):
         interval=interval,
         ease_factor=ease_factor
     )
-
     db.add(new_review)
+    db.flush()
+
+    concept_mastery = None
+
+    if card.concept_id:
+        concept = db.query(models.KnowledgeMap).filter(
+            models.KnowledgeMap.user_id == card.user_id,
+            models.KnowledgeMap.concept_id == card.concept_id
+        ).first()
+
+        if concept:
+            concept_reviews = db.query(models.Review).join(
+                models.Card,
+                models.Review.card_id == models.Card.id
+            ).filter(
+                models.Card.user_id == card.user_id,
+                models.Card.concept_id == card.concept_id
+            ).all()
+
+            average_quality = sum(
+                r.quality for r in concept_reviews
+            ) / len(concept_reviews)
+
+            concept_mastery = round(
+                (average_quality / 5) * 100, 2
+            )
+
+            concept.mastery_percentage = concept_mastery
+
     db.commit()
     db.refresh(card)
 
@@ -93,7 +122,8 @@ def review_card(review: schemas.ReviewCreate, db: Session = Depends(get_db)):
         "repetitions": card.repetitions,
         "interval": card.interval,
         "ease_factor": card.ease_factor,
-        "next_review": card.next_review
+        "next_review": card.next_review,
+        "concept_mastery_percentage": concept_mastery
     }
 @app.get("/reviews/{card_id}")
 def get_review_history(card_id: int, db: Session = Depends(get_db)):
@@ -503,6 +533,16 @@ def get_remedial_cards(user_id: str, db: Session = Depends(get_db)):
         models.Card.user_id == user_id
     ).all()
 
+    weak_concepts = db.query(models.KnowledgeMap).filter(
+        models.KnowledgeMap.user_id == user_id,
+        models.KnowledgeMap.mastery_percentage < 60
+    ).all()
+
+    weak_concept_map = {
+        concept.concept_id: concept
+        for concept in weak_concepts
+    }
+
     remedial_cards = []
 
     for card in cards:
@@ -511,12 +551,22 @@ def get_remedial_cards(user_id: str, db: Session = Depends(get_db)):
             models.Review.quality < 3
         ).count()
 
-        if failed_reviews >= 2:
+        concept = weak_concept_map.get(card.concept_id)
+
+        if failed_reviews >= 2 or concept:
             remedial_cards.append({
                 "card_id": card.id,
                 "content_id": card.content_id,
+                "concept_id": card.concept_id,
+                "concept_name": concept.concept_name if concept else None,
+                "mastery_percentage": concept.mastery_percentage if concept else None,
                 "failed_reviews": failed_reviews,
-                "message": "This card needs additional practice"
+                "recommendation_reason": (
+                    "Weak topic" if concept and failed_reviews < 2
+                    else "Repeated failed reviews" if not concept
+                    else "Weak topic and repeated failed reviews"
+                ),
+                "message": "This card is recommended for additional practice"
             })
 
     return {
@@ -524,6 +574,7 @@ def get_remedial_cards(user_id: str, db: Session = Depends(get_db)):
         "remedial_cards": remedial_cards,
         "total_remedial_cards": len(remedial_cards)
     }
+
 @app.get("/mastery/{user_id}")
 def get_mastery_insights(user_id: str, db: Session = Depends(get_db)):
 
@@ -646,4 +697,30 @@ def update_concept_mastery(
         "message": "Concept mastery updated",
         "concept_id": concept_id,
         "mastery_percentage": concept.mastery_percentage
+    }
+@app.get("/weak-topics/{user_id}")
+def get_weak_topics(
+    user_id: str,
+    db: Session = Depends(get_db)
+):
+    concepts = db.query(models.KnowledgeMap).filter(
+        models.KnowledgeMap.user_id == user_id
+    ).all()
+
+    weak_topics = []
+
+    for concept in concepts:
+        if concept.mastery_percentage < 60:
+            weak_topics.append({
+                "concept_id": concept.concept_id,
+                "concept_name": concept.concept_name,
+                "mastery_percentage": concept.mastery_percentage,
+                "parent_concept_id": concept.parent_concept_id
+            })
+
+    return {
+        "user_id": user_id,
+        "weak_topic_threshold": 60,
+        "total_weak_topics": len(weak_topics),
+        "weak_topics": weak_topics
     }
