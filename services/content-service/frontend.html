@@ -1,338 +1,1173 @@
-﻿<!DOCTYPE html>
+﻿frontend.html
+100%
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RecallMind - Interactive Study & Quiz</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RecallMind — Study, Quiz &amp; Teach-Back</title>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #0f172a; color: #e2e8f0; display: flex; justify-content: center; padding: 24px; }
-    .container { width: 100%; max-width: 820px; display: flex; flex-direction: column; gap: 16px; }
-    .header { display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 16px 20px; border-radius: 12px; }
-    .header h1 { margin: 0; font-size: 20px; }
-    .badge { padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #334155; }
-    .badge.ok { background: #166534; color: #bbf7d0; }
-    .badge.err { background: #991b1b; color: #fecaca; }
-    .card { background: #1e293b; padding: 18px 20px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; }
-    input[type="text"], input[type="file"] { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 14px; }
-    button { padding: 10px 16px; border: none; border-radius: 8px; background: #3b82f6; color: white; font-weight: 600; cursor: pointer; font-size: 14px; }
-    button:hover:not(:disabled) { background: #2563eb; }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    button.secondary { background: #334155; }
-    button.secondary:hover:not(:disabled) { background: #475569; }
-    .chat-box { height: 460px; overflow-y: auto; background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
-    .msg { padding: 12px 14px; border-radius: 10px; max-width: 92%; white-space: pre-wrap; line-height: 1.5; font-size: 14px; }
-    .msg.user { align-self: flex-end; background: #2563eb; color: #fff; }
-    .msg.bot { align-self: flex-start; background: #1e293b; border: 1px solid #334155; color: #e2e8f0; width: 100%; }
-    .status { font-size: 13px; color: #94a3b8; }
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --surface: #0f172a;
+      --border: #243247;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --blue: #2563eb;
+      --blue-hover: #1d4ed8;
+      --green: #16a34a;
+      --red: #dc2626;
+    }
 
-    /* Interactive Quiz Styles */
-    .quiz-wrap { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
-    .quiz-score { display: flex; justify-content: space-between; align-items: center; background: #0f172a; border: 1px solid #334155; padding: 10px 14px; border-radius: 8px; font-weight: 600; color: #38bdf8; }
-    .q-card { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-    .q-title { font-weight: 600; font-size: 15px; color: #f8fafc; }
-    .opt-list { display: flex; flex-direction: column; gap: 8px; }
-    .opt-btn { text-align: left; background: #1e293b; color: #e2e8f0; border: 1px solid #475569; padding: 10px 14px; border-radius: 8px; font-weight: 500; transition: all 0.15s; }
-    .opt-btn:hover:not(:disabled) { background: #334155; border-color: #60a5fa; }
-    .opt-btn.correct { background: #14532d !important; border-color: #22c55e !important; color: #dcfce7 !important; opacity: 1 !important; }
-    .opt-btn.wrong { background: #7f1d1d !important; border-color: #ef4444 !important; color: #fee2e2 !important; opacity: 1 !important; }
-    .q-feedback { font-size: 13px; font-weight: 600; padding: 8px 10px; border-radius: 6px; display: none; }
-    .q-feedback.show { display: block; }
-    .q-feedback.ok { background: #052e16; color: #86efac; border: 1px solid #166534; }
-    .q-feedback.bad { background: #450a0a; color: #fca5a5; border: 1px solid #991b1b; }
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .workspace {
+      display: flex;
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    /* LEFT PANE: Study & Quiz */
+    #study-pane {
+      width: 52%;
+      min-width: 0;
+      height: 100%;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    #study-inner {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      margin: 0 auto;
+    }
+
+    .workspace.tb-collapsed #study-pane {
+      width: calc(100% - 20px) !important;
+    }
+
+    .workspace.tb-collapsed #study-inner {
+      max-width: 960px;
+    }
+
+    .workspace.tb-collapsed #teachback-pane {
+      width: 0 !important;
+      padding: 0 !important;
+      border: none !important;
+      overflow: hidden !important;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* CENTER DRAGGABLE SPLITTER */
+    #splitter {
+      flex: 0 0 12px;
+      width: 12px;
+      height: 100%;
+      background: #0d1526;
+      border-left: 1px solid #1e293b;
+      border-right: 1px solid #1e293b;
+      cursor: col-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      touch-action: none;
+      position: relative;
+      z-index: 20;
+      transition: background 0.15s ease;
+    }
+
+    #splitter:hover,
+    #splitter.dragging {
+      background: #172554;
+    }
+
+    #splitter-grip {
+      width: 4px;
+      height: 56px;
+      border-radius: 999px;
+      background: #475569;
+      transition: background 0.15s ease, height 0.15s ease;
+      pointer-events: none;
+    }
+
+    #splitter:hover #splitter-grip,
+    #splitter.dragging #splitter-grip {
+      background: #60a5fa;
+      height: 88px;
+    }
+
+    .workspace.tb-collapsed #splitter {
+      flex: 0 0 20px;
+      width: 20px;
+      background: #1e3a8a;
+      border-left: 1px solid #3b82f6;
+      border-right: none;
+      cursor: ew-resize;
+    }
+
+    .workspace.tb-collapsed #splitter-grip {
+      display: none;
+    }
+
+    #splitter-arrow {
+      display: none;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    .workspace.tb-collapsed #splitter-arrow {
+      display: block;
+    }
+
+    /* RIGHT PANE: Teach-Back */
+    #teachback-pane {
+      flex: 1 1 0;
+      min-width: 0;
+      height: 100%;
+      background: var(--panel);
+      padding: 12px;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .topbar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      color: #f8fafc;
+    }
+
+    .badge {
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #7f1d1d;
+      color: #fecaca;
+      cursor: pointer;
+    }
+
+    .badge.ok {
+      background: #14532d;
+      color: #bbf7d0;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .card h2 {
+      margin: 0 0 8px 0;
+      font-size: 0.98rem;
+      color: #f8fafc;
+    }
+
+    .chat-card {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 260px;
+      overflow: hidden;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    input[type="text"],
+    select,
+    textarea {
+      padding: 8px 11px;
+      background: var(--bg);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #f8fafc;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+
+    input[type="file"] {
+      padding: 5px 8px;
+      background: var(--bg);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #cbd5e1;
+      font-size: 0.84rem;
+      max-width: 100%;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #3b82f6;
+    }
+
+    .btn {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #ffffff;
+      background: var(--blue);
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:hover { background: var(--blue-hover); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sec { background: #334155; color: #f1f5f9; }
+    .btn-sec:hover { background: #475569; }
+    .btn-mic { background: var(--green); }
+    .btn-mic:hover { background: #15803d; }
+    .btn-rec {
+      background: var(--red);
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.35);
+    }
+
+    .hint {
+      margin: 6px 0 0 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .chat-box {
+      flex: 1 1 auto;
+      min-height: 150px;
+      overflow-y: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 10px 0;
+    }
+
+    .msg {
+      max-width: 88%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .msg-user {
+      align-self: flex-end;
+      background: var(--blue);
+      color: #ffffff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg-ai {
+      align-self: flex-start;
+      background: #172033;
+      border: 1px solid #2b3b55;
+      color: #e2e8f0;
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg-tag {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      opacity: 0.8;
+      margin-bottom: 4px;
+    }
+
+    /* Interactive Quiz */
+    .quiz-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .quiz-q {
+      background: var(--surface);
+      border: 1px solid #2b3b55;
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+
+    .quiz-q-title {
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #f8fafc;
+    }
+
+    .quiz-opt {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 7px;
+      color: #e2e8f0;
+      cursor: pointer;
+      font-size: 0.86rem;
+    }
+
+    .quiz-opt:hover:not(:disabled) {
+      border-color: #60a5fa;
+      background: #273549;
+    }
+
+    .quiz-opt.correct {
+      background: #14532d;
+      border-color: #22c55e;
+      color: #dcfce7;
+    }
+
+    .quiz-opt.wrong {
+      background: #7f1d1d;
+      border-color: #ef4444;
+      color: #fee2e2;
+    }
+
+    .quiz-exp {
+      font-size: 0.8rem;
+      color: #93c5fd;
+      margin-top: 6px;
+    }
+
+    /* Teach-Back Specific */
+    .tb-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .tb-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      color: #f8fafc;
+    }
+
+    .tb-mode-group {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .tb-mode-btn {
+      padding: 7px 14px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .tb-mode-btn.active {
+      background: var(--blue);
+      color: #ffffff;
+    }
+
+    .tb-score-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .tb-bar-bg {
+      width: 100%;
+      height: 8px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .tb-bar-fill {
+      height: 100%;
+      transition: width 0.4s ease;
+    }
+
+    .tb-mistakes {
+      margin: 6px 0 0 0;
+      padding-left: 18px;
+      color: #fca5a5;
+    }
+
+    .tb-mistakes li {
+      margin-bottom: 4px;
+    }
+
+    #tb-voice-panel {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      background: var(--bg);
+      border: 1px dashed #3b82f6;
+      border-radius: 10px;
+    }
+
+    .tb-status {
+      font-size: 0.8rem;
+      color: #93c5fd;
+    }
+
+    .tb-error {
+      font-size: 0.82rem;
+      color: #f87171;
+      margin-top: 6px;
+      min-height: 16px;
+    }
+
+    .chk-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <h1>RecallMind Study & Quiz</h1>
-      <span id="healthBadge" class="badge">Checking backend...</span>
+  <div id="workspace" class="workspace">
+    <!-- LEFT: STUDY & QUIZ -->
+    <section id="study-pane">
+      <div id="study-inner">
+        <div class="topbar">
+          <h1>RecallMind Study &amp; Quiz</h1>
+          <span id="health-badge" class="badge" title="Click to re-check backend connection">Checking...</span>
+        </div>
+
+        <div class="card">
+          <h2>1. Upload Notes (PDF / TXT / MD)</h2>
+          <div class="row">
+            <input id="topic-input" type="text" value="Photosynthesis" placeholder="Topic name (e.g. Photosynthesis)" style="flex:1; min-width:150px;">
+            <input id="file-input" type="file" accept=".pdf,.txt,.md">
+            <button id="upload-btn" type="button" class="btn">Upload</button>
+          </div>
+          <p id="upload-status" class="hint">Optional: Upload a file for your topic, then ask questions or start a quiz below.</p>
+        </div>
+
+        <div class="card chat-card">
+          <h2>2. Chat &amp; Interactive Quiz</h2>
+          <div class="row">
+            <button id="explain-btn" type="button" class="btn btn-sec">Explain Topic</button>
+            <button id="quiz-btn" type="button" class="btn btn-sec">Take 3-Question Quiz</button>
+          </div>
+
+          <div id="study-chat-log" class="chat-box">
+            <div class="msg msg-ai">Ready! Click "Explain Topic" or "Take 3-Question Quiz", or type any question below.</div>
+          </div>
+
+          <div class="row">
+            <input id="chat-input" type="text" placeholder="Ask a question or type 'Give me a quiz'..." style="flex:1;">
+            <button id="chat-send-btn" type="button" class="btn">Send</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DRAGGABLE CENTER SPLITTER -->
+    <div id="splitter" title="Drag left/right to resize. Drag far right to hide Teach-Back. Double-click to reset 50/50.">
+      <div id="splitter-grip"></div>
+      <div id="splitter-arrow">&laquo;</div>
     </div>
 
-    <div class="card">
-      <strong>1. Upload Notes (PDF / TXT / MD)</strong>
-      <div class="row">
-        <input id="topicInput" type="text" placeholder="Topic name (e.g. Photosynthesis)" value="Photosynthesis" />
-        <input id="fileInput" type="file" accept=".pdf,.txt,.md" />
-        <button id="uploadBtn" onclick="uploadFile()">Upload</button>
+    <!-- RIGHT: TEACH-BACK -->
+    <aside id="teachback-pane">
+      <div class="tb-header">
+        <h2>3. Teach-Back Chat (Voice or Type)</h2>
+        <label class="chk-lbl"><input id="tb-tts-toggle" type="checkbox"> Read Aloud</label>
       </div>
-      <div id="uploadStatus" class="status">Optional: Upload a file for your topic, then ask questions or start a quiz below.</div>
-    </div>
 
-    <div class="card">
-      <strong>2. Chat & Interactive Quiz</strong>
-      <div class="row">
-        <button class="secondary" onclick="quickAsk('Explain this topic clearly')">Explain Topic</button>
-        <button class="secondary" onclick="quickAsk('Give me a 3 question quiz', 3)">Take 3-Question Quiz</button>
+      <div class="row" style="margin-bottom:4px;">
+        <input id="tb-topic" type="text" placeholder="Topic (blank = uses Section 1 topic)" style="flex:1; min-width:130px;">
+        <div class="tb-mode-group">
+          <button id="tb-mode-type" type="button" class="tb-mode-btn active">Type</button>
+          <button id="tb-mode-voice" type="button" class="tb-mode-btn">Voice</button>
+        </div>
+        <select id="tb-lang" title="Speech language">
+          <option value="en-IN" selected>English (IN)</option>
+          <option value="en-US">English (US)</option>
+          <option value="ta-IN">Tamil (IN)</option>
+        </select>
       </div>
-      <div id="chatBox" class="chat-box">
-        <div class="msg bot">Ready! Click "Explain Topic" or "Take 3-Question Quiz", or type any question below.</div>
+
+      <div id="tb-chat-log" class="chat-box"></div>
+
+      <div id="tb-type-panel" class="row" style="align-items:flex-end;">
+        <textarea id="tb-type-input" rows="2" placeholder="Explain the topic in your own words... (Enter to send)" style="flex:1;"></textarea>
+        <button id="tb-type-send" type="button" class="btn">Send</button>
       </div>
-      <div class="row">
-        <input id="queryInput" type="text" placeholder="Ask a question or type 'Give me a quiz'..." onkeydown="if(event.key==='Enter') sendQuery()" />
-        <button id="sendBtn" onclick="sendQuery()">Send</button>
+
+      <div id="tb-voice-panel">
+        <div class="row">
+          <button id="tb-mic-btn" type="button" class="btn btn-mic">Start Speaking</button>
+          <button id="tb-voice-send" type="button" class="btn">Send to Chat</button>
+          <label class="chk-lbl"><input id="tb-autosend-toggle" type="checkbox" checked> Auto-send on stop</label>
+        </div>
+        <div id="tb-voice-status" class="tb-status">Click Start Speaking and explain aloud (use Chrome or Edge on localhost).</div>
+        <textarea id="tb-voice-preview" rows="3" placeholder="Live speech transcript will appear here..."></textarea>
       </div>
-    </div>
+
+      <div id="tb-error" class="tb-error"></div>
+    </aside>
   </div>
 
   <script>
-    const API = "http://localhost:4002";
-    let history = [];
+    (function () {
+      var API_BASE = "http://localhost:4002";
 
-    async function checkHealth() {
-      const badge = document.getElementById("healthBadge");
-      try {
-        const res = await fetch(`${API}/health`);
-        if (res.ok) {
-          badge.textContent = "Backend Connected (4002)";
-          badge.className = "badge ok";
-        } else {
-          badge.textContent = "Backend Error (" + res.status + ")";
-          badge.className = "badge err";
-        }
-      } catch (e) {
-        badge.textContent = "Not Connected / CORS Error";
-        badge.className = "badge err";
-      }
-    }
+      var workspace = document.getElementById("workspace");
+      var studyPane = document.getElementById("study-pane");
+      var splitter = document.getElementById("splitter");
 
-    function addTextMsg(role, text) {
-      const box = document.getElementById("chatBox");
-      const div = document.createElement("div");
-      div.className = "msg " + (role === "user" ? "user" : "bot");
-      div.textContent = text;
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-      return div;
-    }
+      var healthBadge = document.getElementById("health-badge");
+      var topicInput = document.getElementById("topic-input");
+      var fileInput = document.getElementById("file-input");
+      var uploadBtn = document.getElementById("upload-btn");
+      var uploadStatus = document.getElementById("upload-status");
+      var explainBtn = document.getElementById("explain-btn");
+      var quizBtn = document.getElementById("quiz-btn");
+      var studyChatLog = document.getElementById("study-chat-log");
+      var chatInput = document.getElementById("chat-input");
+      var chatSendBtn = document.getElementById("chat-send-btn");
 
-    function stripPrefix(s) {
-      return String(s || "").replace(/^(?:option\s*)?[A-Za-z0-9][\)\.\:\-]\s*/i, "").trim().toLowerCase();
-    }
+      var tbTopic = document.getElementById("tb-topic");
+      var tbModeType = document.getElementById("tb-mode-type");
+      var tbModeVoice = document.getElementById("tb-mode-voice");
+      var tbLang = document.getElementById("tb-lang");
+      var tbTtsToggle = document.getElementById("tb-tts-toggle");
+      var tbChatLog = document.getElementById("tb-chat-log");
+      var tbTypePanel = document.getElementById("tb-type-panel");
+      var tbTypeInput = document.getElementById("tb-type-input");
+      var tbTypeSend = document.getElementById("tb-type-send");
+      var tbVoicePanel = document.getElementById("tb-voice-panel");
+      var tbMicBtn = document.getElementById("tb-mic-btn");
+      var tbVoiceSend = document.getElementById("tb-voice-send");
+      var tbAutosendToggle = document.getElementById("tb-autosend-toggle");
+      var tbVoiceStatus = document.getElementById("tb-voice-status");
+      var tbVoicePreview = document.getElementById("tb-voice-preview");
+      var tbError = document.getElementById("tb-error");
 
-    function isOptionCorrect(optionText, optionIndex, rawAnswer) {
-      if (rawAnswer === undefined || rawAnswer === null || rawAnswer === "") return false;
-      if (typeof rawAnswer === "number") return rawAnswer === optionIndex;
+      var chatHistory = [];
+      var tbAttempts = [];
+      var tbBusy = false;
 
-      const ans = String(rawAnswer).trim();
-      const opt = String(optionText).trim();
-      if (opt.toLowerCase() === ans.toLowerCase()) return true;
-
-      // Numeric index as string ("0", "1", ...)
-      if (/^\d+$/.test(ans) && Number(ans) === optionIndex) return true;
-
-      // Letter answer ("A", "B)", "Option C", etc.)
-      const letterMatch = ans.match(/^(?:option\s*)?([A-Za-z])[\)\.\:]?$/i);
-      if (letterMatch) {
-        const targetLetter = letterMatch[1].toUpperCase();
-        const optLetterMatch = opt.match(/^([A-Za-z])[\)\.\:\-]\s*/);
-        if (optLetterMatch) return optLetterMatch[1].toUpperCase() === targetLetter;
-        return String.fromCharCode(65 + optionIndex) === targetLetter;
+      function esc(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
       }
 
-      // Match after removing "A) " / "B. " prefixes
-      return stripPrefix(opt) === stripPrefix(ans);
-    }
-
-    function extractQuizItems(data) {
-      const rawList = Array.isArray(data.quiz)
-        ? data.quiz
-        : Array.isArray(data.questions)
-          ? data.questions
-          : Array.isArray(data.mcqs)
-            ? data.mcqs
-            : [];
-
-      return rawList
-        .map((q) => {
-          let opts = q.options || q.choices || [];
-          if (!Array.isArray(opts) && opts && typeof opts === "object") {
-            opts = Object.entries(opts).map(([k, v]) => `${k}) ${v}`);
+      // ---------- 1. Backend Health Check ----------
+      async function checkHealth() {
+        healthBadge.textContent = "Checking...";
+        healthBadge.classList.remove("ok");
+        try {
+          var res = await fetch(API_BASE + "/health", { cache: "no-store" });
+          if (res.ok) {
+            healthBadge.textContent = "Backend Connected (4002)";
+            healthBadge.classList.add("ok");
+          } else {
+            healthBadge.textContent = "Backend Error (" + res.status + ")";
           }
-          return {
-            question: q.question || q.prompt || q.text || "Question",
-            options: Array.isArray(opts) ? opts : [],
-            answer:
-              q.answer ??
-              q.correct_answer ??
-              q.correctAnswer ??
-              q.correct_option ??
-              q.correctOption ??
-              q.correct_index ??
-              q.correctIndex ??
-              "",
-            explanation: q.explanation || q.reason || ""
-          };
-        })
-        .filter((q) => q.options.length > 0);
-    }
+        } catch (err) {
+          healthBadge.textContent = "Backend Offline (Start Docker 4002)";
+        }
+      }
+      healthBadge.addEventListener("click", checkHealth);
+      checkHealth();
 
-    function renderInteractiveQuiz(introText, quizItems) {
-      const box = document.getElementById("chatBox");
-      const msgDiv = document.createElement("div");
-      msgDiv.className = "msg bot";
+      // ---------- 2. Smooth Draggable Splitter (Pointer Events) ----------
+      var dragging = false;
+      var movedDuringDrag = false;
+      var startX = 0;
 
-      if (introText) {
-        const intro = document.createElement("div");
-        intro.textContent = introText;
-        msgDiv.appendChild(intro);
+      function collapseTeachBack() {
+        stopMic(false);
+        workspace.classList.add("tb-collapsed");
       }
 
-      const wrap = document.createElement("div");
-      wrap.className = "quiz-wrap";
+      function expandTeachBack(pct) {
+        workspace.classList.remove("tb-collapsed");
+        var clamped = Math.max(25, Math.min(78, pct || 52));
+        studyPane.style.width = clamped + "%";
+      }
 
-      let correctCount = 0;
-      let answeredCount = 0;
-      const total = quizItems.length;
-
-      const scoreBar = document.createElement("div");
-      scoreBar.className = "quiz-score";
-      scoreBar.innerHTML = `<span>Click an option to check your answer</span><span>Score: 0 / ${total}</span>`;
-      wrap.appendChild(scoreBar);
-
-      quizItems.forEach((item, qIdx) => {
-        const qCard = document.createElement("div");
-        qCard.className = "q-card";
-
-        const title = document.createElement("div");
-        title.className = "q-title";
-        title.textContent = `Q${qIdx + 1}. ${item.question}`;
-        qCard.appendChild(title);
-
-        const optList = document.createElement("div");
-        optList.className = "opt-list";
-
-        const feedback = document.createElement("div");
-        feedback.className = "q-feedback";
-
-        const buttons = [];
-        let correctIdx = item.options.findIndex((o, i) => isOptionCorrect(o, i, item.answer));
-
-        item.options.forEach((optText, oIdx) => {
-          const btn = document.createElement("button");
-          btn.className = "opt-btn";
-          const hasPrefix = /^[A-Za-z][\)\.\:\-]\s*/.test(String(optText));
-          btn.textContent = hasPrefix ? optText : `${String.fromCharCode(65 + oIdx)}) ${optText}`;
-
-          btn.onclick = () => {
-            buttons.forEach((b) => (b.disabled = true));
-            answeredCount += 1;
-
-            const isRight = correctIdx === oIdx || isOptionCorrect(optText, oIdx, item.answer);
-            if (isRight) {
-              correctCount += 1;
-              btn.classList.add("correct");
-              feedback.className = "q-feedback show ok";
-              feedback.textContent = "Correct!" + (item.explanation ? " — " + item.explanation : "");
-            } else {
-              btn.classList.add("wrong");
-              if (correctIdx >= 0 && buttons[correctIdx]) {
-                buttons[correctIdx].classList.add("correct");
-              }
-              const rightLabel =
-                correctIdx >= 0 ? buttons[correctIdx].textContent : String(item.answer || "Unknown");
-              feedback.className = "q-feedback show bad";
-              feedback.textContent =
-                `Incorrect! Correct answer: ${rightLabel}` +
-                (item.explanation ? " — " + item.explanation : "");
-            }
-
-            const doneText = answeredCount === total ? "Quiz Complete!" : `Answered: ${answeredCount} / ${total}`;
-            scoreBar.innerHTML = `<span>${doneText}</span><span>Score: ${correctCount} / ${total}</span>`;
-          };
-
-          buttons.push(btn);
-          optList.appendChild(btn);
-        });
-
-        qCard.appendChild(optList);
-        qCard.appendChild(feedback);
-        wrap.appendChild(qCard);
+      splitter.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        dragging = true;
+        movedDuringDrag = false;
+        startX = e.clientX;
+        splitter.classList.add("dragging");
+        if (splitter.setPointerCapture) {
+          try { splitter.setPointerCapture(e.pointerId); } catch (ex) {}
+        }
       });
 
-      msgDiv.appendChild(wrap);
-      box.appendChild(msgDiv);
-      box.scrollTop = box.scrollHeight;
-    }
+      splitter.addEventListener("pointermove", function (e) {
+        if (!dragging) return;
+        if (Math.abs(e.clientX - startX) > 4) {
+          movedDuringDrag = true;
+        }
+        var rect = workspace.getBoundingClientRect();
+        var pct = ((e.clientX - rect.left) / rect.width) * 100;
 
-    async function uploadFile() {
-      const topic = document.getElementById("topicInput").value.trim();
-      const file = document.getElementById("fileInput").files[0];
-      const status = document.getElementById("uploadStatus");
-      if (!topic || !file) {
-        status.textContent = "Please enter a topic name and choose a file.";
-        return;
+        if (pct >= 84) {
+          collapseTeachBack();
+        } else {
+          expandTeachBack(pct);
+        }
+      });
+
+      function endDrag(e) {
+        if (!dragging) return;
+        dragging = false;
+        splitter.classList.remove("dragging");
+        if (splitter.releasePointerCapture) {
+          try { splitter.releasePointerCapture(e.pointerId); } catch (ex) {}
+        }
+        if (!movedDuringDrag && workspace.classList.contains("tb-collapsed")) {
+          expandTeachBack(52);
+        }
       }
-      const btn = document.getElementById("uploadBtn");
-      btn.disabled = true;
-      status.textContent = "Uploading & embedding...";
-      try {
-        const fd = new FormData();
+
+      splitter.addEventListener("pointerup", endDrag);
+      splitter.addEventListener("pointercancel", endDrag);
+
+      splitter.addEventListener("dblclick", function () {
+        expandTeachBack(50);
+      });
+
+      // ---------- 3. File Upload ----------
+      uploadBtn.addEventListener("click", async function () {
+        var topic = topicInput.value.trim();
+        var file = fileInput.files[0];
+        if (!topic) {
+          uploadStatus.textContent = "Please enter a topic name first.";
+          return;
+        }
+        if (!file) {
+          uploadStatus.textContent = "Please choose a .pdf, .txt, or .md file.";
+          return;
+        }
+
+        uploadBtn.disabled = true;
+        uploadStatus.textContent = "Uploading and indexing notes...";
+
+        var fd = new FormData();
         fd.append("topic", topic);
         fd.append("file", file);
-        const res = await fetch(`${API}/ingest/file`, { method: "POST", body: fd });
-        const data = await res.json();
-        status.textContent = res.ok ? "Upload Success! " + JSON.stringify(data) : "Error: " + JSON.stringify(data);
-      } catch (e) {
-        status.textContent = "Connection/CORS Error: " + e.message;
-      } finally {
-        btn.disabled = false;
+
+        try {
+          var res = await fetch(API_BASE + "/ingest/file", { method: "POST", body: fd });
+          var data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Upload failed");
+          uploadStatus.textContent = "Uploaded " + (data.filename || file.name) + " (" + (data.chunks_inserted || 0) + " chunks indexed).";
+        } catch (err) {
+          uploadStatus.textContent = "Upload error: " + err.message;
+        } finally {
+          uploadBtn.disabled = false;
+        }
+      });
+
+      // ---------- 4. Study Chat & Interactive Quiz ----------
+      function addStudyMsg(role, html) {
+        var div = document.createElement("div");
+        div.className = "msg " + (role === "user" ? "msg-user" : "msg-ai");
+        div.innerHTML = html;
+        studyChatLog.appendChild(div);
+        studyChatLog.scrollTop = studyChatLog.scrollHeight;
+        return div;
       }
-    }
 
-    function quickAsk(text, quizCount) {
-      document.getElementById("queryInput").value = text;
-      sendQuery(quizCount);
-    }
+      function resolveCorrectIndex(q) {
+        var opts = Array.isArray(q.options) ? q.options : [];
+        if (typeof q.correct === "number") return q.correct;
+        if (typeof q.correct_index === "number") return q.correct_index;
+        if (typeof q.answer === "number") return q.answer;
+        var ansStr = String(q.answer || q.correct_answer || "").trim();
+        if (!ansStr) return -1;
+        var letters = ["A", "B", "C", "D"];
+        var lIdx = letters.indexOf(ansStr.toUpperCase());
+        if (lIdx !== -1 && lIdx < opts.length) return lIdx;
+        for (var i = 0; i < opts.length; i++) {
+          if (opts[i].trim().toLowerCase() === ansStr.toLowerCase()) return i;
+        }
+        for (var j = 0; j < opts.length; j++) {
+          if (opts[j].trim().toLowerCase().indexOf(ansStr.toLowerCase()) === 0) return j;
+        }
+        return -1;
+      }
 
-    async function sendQuery(quizCount) {
-      const topic = document.getElementById("topicInput").value.trim();
-      const input = document.getElementById("queryInput");
-      const msg = input.value.trim();
-      if (!msg) return;
+      function renderQuizBubble(quizItems) {
+        var wrap = document.createElement("div");
+        wrap.className = "msg msg-ai";
+        wrap.style.maxWidth = "96%";
 
-      addTextMsg("user", msg);
-      input.value = "";
-      const btn = document.getElementById("sendBtn");
-      btn.disabled = true;
+        var scoreHeader = document.createElement("div");
+        scoreHeader.style.fontWeight = "700";
+        scoreHeader.style.marginBottom = "8px";
+        scoreHeader.style.color = "#93c5fd";
+        var answered = 0;
+        var correctCount = 0;
+        scoreHeader.textContent = "Interactive Quiz - Score: 0 / " + quizItems.length;
+        wrap.appendChild(scoreHeader);
 
-      try {
-        const payload = { topic: topic || "General", message: msg, history };
-        if (quizCount) payload.quiz_count = quizCount;
+        var list = document.createElement("div");
+        list.className = "quiz-wrap";
 
-        const res = await fetch(`${API}/chat`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+        quizItems.forEach(function (q, qIdx) {
+          var card = document.createElement("div");
+          card.className = "quiz-q";
+
+          var title = document.createElement("div");
+          title.className = "quiz-q-title";
+          title.textContent = "Q" + (qIdx + 1) + ". " + (q.question || "");
+          card.appendChild(title);
+
+          var exp = document.createElement("div");
+          exp.className = "quiz-exp";
+
+          var correctIdx = resolveCorrectIndex(q);
+          var buttons = [];
+
+          (q.options || []).forEach(function (optText, oIdx) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "quiz-opt";
+            b.textContent = optText;
+            b.addEventListener("click", function () {
+              buttons.forEach(function (btn) { btn.disabled = true; });
+              answered++;
+              if (oIdx === correctIdx) {
+                b.classList.add("correct");
+                correctCount++;
+              } else {
+                b.classList.add("wrong");
+                if (correctIdx >= 0 && buttons[correctIdx]) {
+                  buttons[correctIdx].classList.add("correct");
+                }
+              }
+              scoreHeader.textContent = "Interactive Quiz - Score: " + correctCount + " / " + quizItems.length + " (" + answered + "/" + quizItems.length + " answered)";
+              if (q.explanation) {
+                exp.textContent = "Explanation: " + q.explanation;
+              }
+            });
+            buttons.push(b);
+            card.appendChild(b);
+          });
+
+          card.appendChild(exp);
+          list.appendChild(card);
         });
-        const data = await res.json();
 
-        if (!res.ok) {
-          addTextMsg("bot", "Error (" + res.status + "): " + JSON.stringify(data, null, 2));
-        } else {
-          const replyText = data.reply || data.answer || data.response || data.content || "";
-          const quizItems = extractQuizItems(data);
+        wrap.appendChild(list);
+        studyChatLog.appendChild(wrap);
+        studyChatLog.scrollTop = studyChatLog.scrollHeight;
+      }
 
-          if (quizItems.length > 0) {
-            renderInteractiveQuiz(replyText, quizItems);
-            history.push({ role: "user", content: msg });
-            history.push({ role: "assistant", content: replyText || "Generated a quiz." });
+      async function sendStudyMessage(message, quizCount) {
+        var topic = topicInput.value.trim() || "General Study";
+        if (!message.trim()) return;
+
+        addStudyMsg("user", esc(message));
+        var loading = addStudyMsg("ai", "<span style='color:#94a3b8;'>Thinking...</span>");
+
+        try {
+          var res = await fetch(API_BASE + "/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              topic: topic,
+              message: message,
+              history: chatHistory.slice(-8),
+              quiz_count: quizCount || 3,
+              difficulty: "medium"
+            })
+          });
+          var data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Chat error");
+
+          loading.remove();
+          var replyText = data.reply || data.answer || data.message || "";
+          if (replyText) {
+            addStudyMsg("ai", esc(replyText));
+          }
+          if (Array.isArray(data.quiz) && data.quiz.length > 0) {
+            renderQuizBubble(data.quiz);
+          }
+          chatHistory.push({ role: "user", content: message });
+          if (replyText) chatHistory.push({ role: "assistant", content: replyText });
+        } catch (err) {
+          loading.innerHTML = "<span style='color:#f87171;'>Error: " + esc(err.message) + " (Make sure Docker is running on port 4002)</span>";
+        }
+      }
+
+      explainBtn.addEventListener("click", function () { sendStudyMessage("Explain this topic clearly"); });
+      quizBtn.addEventListener("click", function () { sendStudyMessage("Give me a 3-question quiz on this topic", 3); });
+      chatSendBtn.addEventListener("click", function () {
+        var txt = chatInput.value.trim();
+        if (!txt) return;
+        chatInput.value = "";
+        sendStudyMessage(txt);
+      });
+      chatInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          chatSendBtn.click();
+        }
+      });
+
+      // ---------- 5. Teach-Back Chat (Type + Voice) ----------
+      function addTbMsg(role, html) {
+        var div = document.createElement("div");
+        div.className = "msg " + (role === "user" ? "msg-user" : "msg-ai");
+        div.innerHTML = html;
+        tbChatLog.appendChild(div);
+        tbChatLog.scrollTop = tbChatLog.scrollHeight;
+        return div;
+      }
+
+      function initTbChat() {
+        tbAttempts = [];
+        tbError.textContent = "";
+        tbChatLog.innerHTML = "";
+        addTbMsg(
+          "ai",
+          "<span class='msg-tag'>AI Tutor</span>Ready for Teach-Back! Pick <strong>Voice</strong> or <strong>Type</strong> below and explain the topic in your own words."
+        );
+      }
+
+      function speakAloud(text) {
+        if (!tbTtsToggle.checked || !("speechSynthesis" in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          var u = new SpeechSynthesisUtterance(text);
+          u.lang = tbLang.value || "en-IN";
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
+      }
+
+      async function sendTeachBack(text, mode) {
+        var clean = text.trim();
+        if (!clean || tbBusy) return;
+
+        var topic = tbTopic.value.trim() || topicInput.value.trim();
+        if (!topic) {
+          tbError.textContent = "Please enter a topic name (in Section 1 or above).";
+          return;
+        }
+
+        tbError.textContent = "";
+        tbBusy = true;
+        tbTypeSend.disabled = true;
+        tbVoiceSend.disabled = true;
+
+        var tag = mode === "voice" ? "You (Voice to Chat)" : "You (Typed)";
+        addTbMsg("user", "<span class='msg-tag'>" + tag + "</span>" + esc(clean));
+
+        tbAttempts.push(clean);
+        var transcript = tbAttempts.length === 1
+          ? clean
+          : tbAttempts.map(function (t, i) { return "Attempt " + (i + 1) + ": " + t; }).join("\n");
+
+        var loading = addTbMsg(
+          "ai",
+          "<span class='msg-tag'>AI Tutor</span><span style='color:#94a3b8;'>Scoring your explanation of <strong>" + esc(topic) + "</strong>...</span>"
+        );
+
+        try {
+          var res = await fetch(API_BASE + "/teach-back/analyze", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ topic: topic, transcript: transcript })
+          });
+          var data = await res.json();
+          if (!res.ok) {
+            var detail = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail || data);
+            throw new Error(detail || "Teach-back request failed");
+          }
+
+          var score = Number(data.masteryScore || 0);
+          var color = score >= 80 ? "#22c55e" : score >= 50 ? "#f59e0b" : "#ef4444";
+          var mistakes = Array.isArray(data.mistakes) ? data.mistakes : [];
+
+          var bodyHtml = "";
+          var spoken = "Your mastery score is " + score + " out of 100. ";
+          if (mistakes.length === 0) {
+            bodyHtml = "<div style='color:#86efac;'>Great explanation! No major gaps or mistakes found.</div>";
+            spoken += "Great job, no major mistakes found.";
           } else {
-            const finalText = replyText.trim() || JSON.stringify(data, null, 2);
-            addTextMsg("bot", finalText);
-            history.push({ role: "user", content: msg });
-            history.push({ role: "assistant", content: finalText });
+            bodyHtml =
+              "<div style='font-weight:600; margin-bottom:4px;'>Gaps / Mistakes to fix:</div>" +
+              "<ul class='tb-mistakes'>" +
+              mistakes.map(function (m) { return "<li>" + esc(m) + "</li>"; }).join("") +
+              "</ul>" +
+              "<div style='margin-top:8px; color:#93c5fd; font-size:0.82rem;'>Reply by Voice or Type covering those points to boost your score!</div>";
+            spoken += "Points to improve: " + mistakes.join(". ");
+          }
+
+          var sess = data.sessionId ? " - Session #" + esc(data.sessionId) : "";
+          loading.innerHTML =
+            "<span class='msg-tag'>AI Tutor" + sess + "</span>" +
+            "<div class='tb-score-row'><span>Mastery Score</span><strong style='color:" + color + "; font-size:1.06rem;'>" + score + " / 100</strong></div>" +
+            "<div class='tb-bar-bg'><div class='tb-bar-fill' style='width:" + Math.max(0, Math.min(100, score)) + "%; background:" + color + ";'></div></div>" +
+            bodyHtml;
+
+          tbChatLog.scrollTop = tbChatLog.scrollHeight;
+          speakAloud(spoken);
+        } catch (err) {
+          loading.remove();
+          tbError.textContent = "Error: " + err.message + " (Check if Docker backend is running on port 4002)";
+          tbAttempts.pop();
+        } finally {
+          tbBusy = false;
+          tbTypeSend.disabled = false;
+          tbVoiceSend.disabled = false;
+        }
+      }
+
+      // ---------- 6. Voice Recognition ----------
+      var recognition = null;
+      var wantRecording = false;
+      var isRecording = false;
+      var finalText = "";
+      var sendAfterStop = false;
+
+      function setMicIdle(statusMsg) {
+        isRecording = false;
+        tbMicBtn.textContent = "Start Speaking";
+        tbMicBtn.classList.remove("btn-rec");
+        tbMicBtn.classList.add("btn-mic");
+        if (statusMsg) tbVoiceStatus.textContent = statusMsg;
+      }
+
+      function flushVoice() {
+        var val = tbVoicePreview.value.trim();
+        if (!val) return;
+        tbVoicePreview.value = "";
+        finalText = "";
+        sendTeachBack(val, "voice");
+      }
+
+      function stopMic(shouldSend) {
+        wantRecording = false;
+        sendAfterStop = Boolean(shouldSend);
+        if (recognition && isRecording) {
+          try { recognition.stop(); } catch (e) {}
+        } else if (sendAfterStop) {
+          sendAfterStop = false;
+          flushVoice();
+        }
+      }
+
+      function startMic() {
+        tbError.textContent = "";
+
+        if (window.location.protocol === "file:") {
+          tbError.textContent = "Voice is blocked on file:// pages. Open via http://localhost:5500/frontend.html in Chrome or Edge.";
+          return;
+        }
+
+        var isOpera = navigator.userAgent.indexOf("OPR/") !== -1 || navigator.userAgent.indexOf("Opera") !== -1;
+        var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        if (!SpeechRec || isOpera) {
+          tbError.textContent = "Opera does not support browser Voice-to-Text. Please open this URL in Google Chrome or Microsoft Edge.";
+          return;
+        }
+
+        finalText = tbVoicePreview.value.trim() ? tbVoicePreview.value.trim() + " " : "";
+        wantRecording = true;
+        sendAfterStop = false;
+
+        recognition = new SpeechRec();
+        recognition.lang = tbLang.value || "en-IN";
+        recognition.continuous = true;
+        recognition.interimResults = true;
+
+        recognition.onstart = function () {
+          isRecording = true;
+          tbMicBtn.textContent = "Stop Speaking";
+          tbMicBtn.classList.remove("btn-mic");
+          tbMicBtn.classList.add("btn-rec");
+          tbVoiceStatus.textContent = "Listening... speak clearly into your microphone.";
+        };
+
+        recognition.onresult = function (event) {
+          var interim = "";
+          for (var i = event.resultIndex; i < event.results.length; i++) {
+            var chunk = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalText += chunk + " ";
+            } else {
+              interim += chunk;
+            }
+          }
+          tbVoicePreview.value = (finalText + interim).trim();
+        };
+
+        recognition.onerror = function (event) {
+          if (event.error === "no-speech" && wantRecording) {
+            tbVoiceStatus.textContent = "Waiting for voice... keep speaking or click Stop.";
+            return;
+          }
+          wantRecording = false;
+          sendAfterStop = false;
+          var msgs = {
+            "not-allowed": "Microphone permission denied. Click the lock/mic icon in the address bar and choose Allow.",
+            "service-not-allowed": "Speech service blocked. Open in Google Chrome or Microsoft Edge.",
+            "audio-capture": "No microphone found. Check Windows Sound Input settings.",
+            "network": "Speech service offline or blocked. Use Google Chrome or Microsoft Edge with internet."
+          };
+          tbError.textContent = msgs[event.error] || ("Voice error: " + event.error);
+          setMicIdle("Stopped.");
+        };
+
+        recognition.onend = function () {
+          if (wantRecording) {
+            try { recognition.start(); return; } catch (e) { wantRecording = false; }
+          }
+          var auto = sendAfterStop && tbAutosendToggle.checked;
+          sendAfterStop = false;
+          var hasText = Boolean(tbVoicePreview.value.trim());
+          setMicIdle(hasText ? "Transcript captured." : "Click Start Speaking to try again.");
+          if (auto && hasText) flushVoice();
+        };
+
+        try {
+          recognition.start();
+        } catch (err) {
+          wantRecording = false;
+          tbError.textContent = "Mic start error: " + err.message;
+          setMicIdle("Stopped.");
+        }
+      }
+
+      // ---------- 7. Mode Switcher (Type / Voice) ----------
+      function setTbMode(mode) {
+        tbError.textContent = "";
+        if (mode === "type") {
+          stopMic(false);
+          tbModeType.classList.add("active");
+          tbModeVoice.classList.remove("active");
+          tbTypePanel.style.display = "flex";
+          tbVoicePanel.style.display = "none";
+          tbTypeInput.focus();
+        } else {
+          tbModeVoice.classList.add("active");
+          tbModeType.classList.remove("active");
+          tbTypePanel.style.display = "none";
+          tbVoicePanel.style.display = "flex";
+          if (navigator.userAgent.indexOf("OPR/") !== -1) {
+            tbError.textContent = "Opera blocks free browser Voice-to-Text. Open this URL in Chrome or Edge to use Voice.";
+          } else if (window.location.protocol === "file:") {
+            tbError.textContent = "Open via http://localhost:5500/frontend.html (not file://) so the mic can work.";
           }
         }
-      } catch (e) {
-        addTextMsg("bot", "Connection/CORS Error: " + e.message);
-      } finally {
-        btn.disabled = false;
       }
-    }
 
-    checkHealth();
+      tbModeType.addEventListener("click", function () { setTbMode("type"); });
+      tbModeVoice.addEventListener("click", function () { setTbMode("voice"); });
+
+      tbTypeSend.addEventListener("click", function () {
+        var val = tbTypeInput.value.trim();
+        if (!val) return;
+        tbTypeInput.value = "";
+        sendTeachBack(val, "type");
+      });
+
+      tbTypeInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          tbTypeSend.click();
+        }
+      });
+
+      tbMicBtn.addEventListener("click", function () {
+        if (wantRecording || isRecording) {
+          stopMic(true);
+        } else {
+          startMic();
+        }
+      });
+
+      tbVoiceSend.addEventListener("click", function () {
+        if (wantRecording || isRecording) {
+          stopMic(true);
+          return;
+        }
+        if (!tbVoicePreview.value.trim()) {
+          tbError.textContent = "Speak first (or type in the transcript box) before sending.";
+          return;
+        }
+        flushVoice();
+      });
+
+      initTbChat();
+    })();
   </script>
 </body>
 </html>
+Displaying frontend.html.
