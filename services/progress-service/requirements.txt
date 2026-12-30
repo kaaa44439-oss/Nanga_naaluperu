@@ -7,3 +7,5 @@ grpcio==1.86.1
 grpcio-tools==1.86.1
 protobuf==7.37.1
 tzdata==2026.6
+
+pytest==9.2.0

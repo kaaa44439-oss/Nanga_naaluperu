@@ -9,7 +9,7 @@ stub = progress_pb2_grpc.ProgressServiceStub(channel)
 
 request = progress_pb2.QuizCompletionRequest(
     user_id="grpc_test_user_001",
-    quiz_id="grpc_test_quiz_001",
+    quiz_id="grpc_test_quiz_002",
     timezone="Asia/Kolkata"
 )
 
