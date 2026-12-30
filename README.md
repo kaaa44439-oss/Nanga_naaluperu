@@ -279,6 +279,11 @@ The reviewed gateway route currently uses HTTP internally. HTTPS on the gateway-
 
 ## 10. Run locally
 
+To start all backend services together, use the root [compose.yaml](compose.yaml).
+See [COMPOSE.md](COMPOSE.md) for setup, optional gateway, and GitHub push commands.
+All four services expose gRPC alongside HTTP in this stack; see [GRPC.md](GRPC.md)
+for supported methods, ports, authentication, and integration checks.
+
 ### Prerequisites
 
 - Docker and Docker Compose (or Node.js 24 with npm for source-based development).

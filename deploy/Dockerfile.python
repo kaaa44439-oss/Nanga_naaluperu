@@ -1,0 +1,11 @@
+FROM python:3.12-slim
+ARG SERVICE
+WORKDIR /workspace
+COPY rpc/requirements.txt /tmp/rpc-requirements.txt
+COPY services/${SERVICE}/requirements.txt /tmp/service-requirements.txt
+RUN pip install --no-cache-dir -r /tmp/rpc-requirements.txt -r /tmp/service-requirements.txt
+COPY rpc ./rpc
+COPY services/${SERVICE} ./service
+ENV PYTHONPATH=/workspace:/workspace/service
+ENV PYTHONUNBUFFERED=1
+WORKDIR /workspace/service

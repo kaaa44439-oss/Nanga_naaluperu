@@ -18,8 +18,24 @@ message QuizCompletionResponse {
     string message = 3;
 }
 
-// gRPC service definition
+// All application RPCs require authorization: Bearer <accounts access token>.
+// user_id may be empty; when supplied, it must match the authenticated caller.
 service ProgressService {
     rpc CompleteDailyQuiz (QuizCompletionRequest)
         returns (QuizCompletionResponse);
+    rpc GetStudyStats (StudyStatsRequest) returns (StudyStats);
+}
+
+message StudyStatsRequest {
+    string user_id = 1;
+}
+
+message StudyStats {
+    string user_id = 1;
+    int32 total_cards = 2;
+    int32 reviewed_cards = 3;
+    int32 total_reviews = 4;
+    int32 current_streak = 5;
+    int32 longest_streak = 6;
+    int32 total_quizzes = 7;
 }

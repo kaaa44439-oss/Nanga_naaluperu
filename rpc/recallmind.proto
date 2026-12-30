@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package recallmind;
+
+import "google/protobuf/empty.proto";
+import "progress.proto";
+
+// Pass the accounts JWT as `authorization: Bearer <token>` metadata.
+service AccountsService {
+  rpc GetCurrentUser(google.protobuf.Empty) returns (User);
+}
+
+service ContentService {
+  // The authenticated identity supplies user_id; callers cannot impersonate users.
+  rpc CompleteQuiz(CompleteQuizRequest) returns (QuizCompletionResponse);
+  rpc GetStudyOverview(google.protobuf.Empty) returns (StudyOverview);
+}
+
+service SocialService {
+  rpc GetConnections(google.protobuf.Empty) returns (Connections);
+}
+
+message User {
+  int64 id = 1;
+  string name = 2;
+  string email = 3;
+}
+
+message CompleteQuizRequest {
+  string quiz_id = 1;
+  string timezone = 2;
+}
+
+message StudyGroup {
+  int64 id = 1;
+  string name = 2;
+  repeated int64 member_ids = 3;
+}
+
+message Connections {
+  int64 user_id = 1;
+  repeated int64 friend_ids = 2;
+  repeated StudyGroup groups = 3;
+  repeated int64 connected_user_ids = 4;
+}
+
+message StudyOverview {
+  User user = 1;
+  StudyStats progress = 2;
+  Connections social = 3;
+}

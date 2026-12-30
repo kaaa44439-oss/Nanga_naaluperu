@@ -26,7 +26,8 @@ if _version_not_supported:
 
 
 class ProgressServiceStub:
-    """gRPC service definition
+    """All application RPCs require authorization: Bearer <accounts access token>.
+    user_id may be empty; when supplied, it must match the authenticated caller.
     """
 
     def __init__(self, channel):
@@ -40,13 +41,25 @@ class ProgressServiceStub:
                 request_serializer=progress__pb2.QuizCompletionRequest.SerializeToString,
                 response_deserializer=progress__pb2.QuizCompletionResponse.FromString,
                 _registered_method=True)
+        self.GetStudyStats = channel.unary_unary(
+                '/recallmind.ProgressService/GetStudyStats',
+                request_serializer=progress__pb2.StudyStatsRequest.SerializeToString,
+                response_deserializer=progress__pb2.StudyStats.FromString,
+                _registered_method=True)
 
 
 class ProgressServiceServicer:
-    """gRPC service definition
+    """All application RPCs require authorization: Bearer <accounts access token>.
+    user_id may be empty; when supplied, it must match the authenticated caller.
     """
 
     def CompleteDailyQuiz(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetStudyStats(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -60,6 +73,11 @@ def add_ProgressServiceServicer_to_server(servicer, server):
                     request_deserializer=progress__pb2.QuizCompletionRequest.FromString,
                     response_serializer=progress__pb2.QuizCompletionResponse.SerializeToString,
             ),
+            'GetStudyStats': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetStudyStats,
+                    request_deserializer=progress__pb2.StudyStatsRequest.FromString,
+                    response_serializer=progress__pb2.StudyStats.SerializeToString,
+            ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
             'recallmind.ProgressService', rpc_method_handlers)
@@ -69,7 +87,8 @@ def add_ProgressServiceServicer_to_server(servicer, server):
 
  # This class is part of an EXPERIMENTAL API.
 class ProgressService:
-    """gRPC service definition
+    """All application RPCs require authorization: Bearer <accounts access token>.
+    user_id may be empty; when supplied, it must match the authenticated caller.
     """
 
     @staticmethod
@@ -89,6 +108,33 @@ class ProgressService:
             '/recallmind.ProgressService/CompleteDailyQuiz',
             progress__pb2.QuizCompletionRequest.SerializeToString,
             progress__pb2.QuizCompletionResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetStudyStats(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/recallmind.ProgressService/GetStudyStats',
+            progress__pb2.StudyStatsRequest.SerializeToString,
+            progress__pb2.StudyStats.FromString,
             options,
             channel_credentials,
             insecure,

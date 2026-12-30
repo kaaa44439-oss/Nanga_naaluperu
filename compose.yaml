@@ -1,0 +1,204 @@
+name: recallmind-main
+
+services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: recallmind
+      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:?Copy .env.example to .env and set LOCAL_DB_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./deploy/init-databases.sql:/docker-entrypoint-initdb.d/001-databases.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U recallmind -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  key-init:
+    image: node:24-bookworm-slim
+    restart: 'no'
+    command: [node, /init-keys.cjs]
+    volumes:
+      - ./deploy/init-keys.cjs:/init-keys.cjs:ro
+      - jwt-private:/run/accounts-private
+      - jwt-public:/run/accounts-public
+
+  accounts-service:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.python
+      args:
+        SERVICE: accounts-service
+    command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, '8000']
+    init: true
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg2://recallmind:${LOCAL_DB_PASSWORD}@db:5432/accounts
+      JWT_PRIVATE_KEY_PATH: /run/accounts-private/private_key.pem
+      JWT_PUBLIC_KEY_PATH: /run/accounts-public/public_key.pem
+      GRPC_ENABLED: 'true'
+    volumes:
+      - jwt-private:/run/accounts-private:ro
+      - jwt-public:/run/accounts-public:ro
+    ports:
+      - '127.0.0.1:${ACCOUNTS_PORT:-4001}:8000'
+      - '127.0.0.1:${ACCOUNTS_GRPC_PORT:-50052}:50052'
+    depends_on:
+      db:
+        condition: service_healthy
+      key-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json')"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 10
+
+  content-service:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.python
+      args:
+        SERVICE: content-service
+    command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, '4002']
+    init: true
+    restart: unless-stopped
+    environment:
+      GRPC_ENABLED: 'true'
+      ACCOUNTS_GRPC_TARGET: accounts-service:50052
+      PROGRESS_GRPC_TARGET: progress-api:50051
+      SOCIAL_GRPC_TARGET: social-service:50054
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      QWEN_API_KEY: ${QWEN_API_KEY:-}
+      QWEN_BASE_URL: ${QWEN_BASE_URL:-https://openrouter.ai/api/v1}
+      QWEN_MODEL: ${QWEN_MODEL:-}
+      QWEN_FALLBACK_MODEL: ${QWEN_FALLBACK_MODEL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-qwen/qwen3-embedding-8b}
+      EMBEDDING_DIM: ${EMBEDDING_DIM:-1024}
+    ports:
+      - '127.0.0.1:${CONTENT_PORT:-4002}:4002'
+      - '127.0.0.1:${CONTENT_GRPC_PORT:-50053}:50053'
+    depends_on:
+      accounts-service:
+        condition: service_healthy
+      progress-api:
+        condition: service_healthy
+      social-service:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4002/health')"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 10
+
+  progress-api:
+    image: recallmind-main-progress:local
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.python
+      args:
+        SERVICE: progress-service
+    init: true
+    restart: unless-stopped
+    command: [uvicorn, main:app, --host, 0.0.0.0, --port, '8000']
+    environment:
+      DATABASE_URL: postgresql+psycopg://recallmind:${LOCAL_DB_PASSWORD}@db:5432/progress
+      GRPC_ENABLED: 'true'
+      ACCOUNTS_GRPC_TARGET: accounts-service:50052
+    ports:
+      - '127.0.0.1:${PROGRESS_PORT:-4003}:8000'
+      - '127.0.0.1:${PROGRESS_GRPC_PORT:-50051}:50051'
+    depends_on:
+      db:
+        condition: service_healthy
+      accounts-service:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 10
+
+  social-service:
+    image: recallmind-main-social:grpc
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.social
+    init: true
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: '3004'
+      DATABASE_URL: postgresql://recallmind:${LOCAL_DB_PASSWORD}@db:5432/social
+      JWT_ALGORITHM: RS256
+      JWT_PUBLIC_KEY_FILE: /run/accounts-public/public_key.pem
+      AUTO_MIGRATE: 'true'
+      TRUST_PROXY_HOPS: '0'
+      GRPC_ENABLED: 'true'
+      ACCOUNTS_GRPC_TARGET: accounts-service:50052
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:4002,http://localhost:4004,http://localhost:9080}
+      VIDEO_SDK_APP_ID: ${VIDEO_SDK_APP_ID:-}
+      VIDEO_SDK_APP_CERTIFICATE: ${VIDEO_SDK_APP_CERTIFICATE:-}
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+    volumes:
+      - jwt-public:/run/accounts-public:ro
+    ports:
+      - '127.0.0.1:${SOCIAL_PORT:-4004}:3004'
+      - '127.0.0.1:${SOCIAL_GRPC_PORT:-50054}:50054'
+    depends_on:
+      db:
+        condition: service_healthy
+      key-init:
+        condition: service_completed_successfully
+      accounts-service:
+        condition: service_healthy
+
+  # Optional gateway: docker compose --profile gateway up -d --build
+  apisix:
+    profiles: [gateway]
+    image: apache/apisix:3.21.0-debian
+    restart: unless-stopped
+    environment:
+      ADMIN_KEY: ${ADMIN_KEY:-}
+    volumes:
+      - ./api-gateway/apisix_conf/config.yaml:/usr/local/apisix/conf/config.yaml:ro
+    ports:
+      - '127.0.0.1:${GATEWAY_PORT:-9080}:9080'
+      - '127.0.0.1:${GATEWAY_ADMIN_PORT:-9180}:9180'
+    depends_on:
+      - etcd
+
+  etcd:
+    profiles: [gateway]
+    image: quay.io/coreos/etcd:v3.5.17
+    restart: unless-stopped
+    command:
+      - etcd
+      - --name
+      - etcd
+      - --data-dir
+      - /etcd-data
+      - --advertise-client-urls
+      - http://etcd:2379
+      - --listen-client-urls
+      - http://0.0.0.0:2379
+    volumes:
+      - etcd-data:/etcd-data
+
+volumes:
+  postgres-data:
+  jwt-private:
+  jwt-public:
+  etcd-data:
