@@ -1,4 +1,5 @@
-﻿services:
+﻿
+services:
   content-service:
     build: .
     container_name: recallmind-content-service
@@ -7,3 +8,10 @@
     env_file:
       - .env
     restart: unless-stopped
+    networks:
+      - apisix
+
+networks:
+  apisix:
+    external: true
+    name: api-gateway_apisix

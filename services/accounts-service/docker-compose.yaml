@@ -1,0 +1,19 @@
+
+services:
+  accounts-service:
+    build: .
+    container_name: recallmind-accounts-service
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./keys:/app/keys:ro
+    restart: unless-stopped
+    networks:
+      - apisix
+
+networks:
+  apisix:
+    external: true
+    name: api-gateway_apisix

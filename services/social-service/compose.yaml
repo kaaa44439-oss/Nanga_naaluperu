@@ -21,3 +21,10 @@ services:
           create_host_path: false
     ports:
       - '127.0.0.1:4004:3004'
+    networks:
+      - apisix
+
+networks:
+  apisix:
+    external: true
+    name: api-gateway_apisix
