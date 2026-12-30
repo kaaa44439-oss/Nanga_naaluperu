@@ -35,6 +35,7 @@ services:
 networks:
   apisix:
     driver: bridge
+    name: api-gateway_apisix
 
 volumes:
   etcd_data:

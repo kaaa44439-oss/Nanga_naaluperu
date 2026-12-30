@@ -15,6 +15,7 @@ deployment:
 
     allow_admin:
       - 127.0.0.0/24
+      - 172.18.0.1/32
 
     admin_listen:
       ip: 0.0.0.0
