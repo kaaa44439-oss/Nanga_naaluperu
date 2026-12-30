@@ -50,6 +50,11 @@ def complete_daily_quiz(
             user_streak.current_streak = updated_streak
             user_streak.last_completed_date = today
 
+        user_streak.longest_streak = max(
+            user_streak.longest_streak or 0,
+            user_streak.current_streak,
+        )
+
         completion = models.DailyQuizCompletion(
             user_id=user_id,
             quiz_id=quiz_id,

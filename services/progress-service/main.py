@@ -1,4 +1,6 @@
 from datetime import datetime, timedelta, date, time
+import os
+from contextlib import asynccontextmanager
 from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 from spaced_repetition import calculate_sm2
@@ -10,7 +12,25 @@ import schemas
 
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app):
+    server = None
+    if os.getenv("GRPC_ENABLED", "false").lower() == "true":
+        from progress_grpc_server import start_grpc
+        server = start_grpc()
+    try:
+        yield
+    finally:
+        if server is not None:
+            server.stop(grace=5).wait()
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": "progress-service"}
 
 
 def get_db():

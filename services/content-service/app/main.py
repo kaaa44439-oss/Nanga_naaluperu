@@ -1,5 +1,6 @@
 import io
 import os
+from contextlib import asynccontextmanager
 from typing import Any, Literal
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -11,9 +12,23 @@ from app.group2_routes import router as group2_router
 from app.rag.retriever import ingest_content, retrieve_relevant_chunks
 from app.services.agent_service import study_chat
 
-load_dotenv(override=True)
+load_dotenv()
 
-app = FastAPI(title="RecallMind Content Service", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(app):
+    server = None
+    if os.getenv("GRPC_ENABLED", "false").lower() == "true":
+        from app.grpc_service import start_grpc
+        server = start_grpc()
+    try:
+        yield
+    finally:
+        if server is not None:
+            server.stop(grace=5).wait()
+
+
+app = FastAPI(title="RecallMind Content Service", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -25,6 +40,9 @@ app.add_middleware(
 
 # Group 2 endpoints: POST /generate and POST /teach-back/analyze
 app.include_router(group2_router)
+if os.getenv("GRPC_ENABLED", "false").lower() == "true":
+    from app.integration_routes import router as integration_router
+    app.include_router(integration_router)
 
 
 class IngestRequest(BaseModel):

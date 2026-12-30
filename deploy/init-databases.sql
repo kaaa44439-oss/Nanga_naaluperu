@@ -1,0 +1,3 @@
+CREATE DATABASE accounts;
+CREATE DATABASE progress;
+CREATE DATABASE social;

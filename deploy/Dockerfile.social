@@ -1,0 +1,15 @@
+FROM node:24-bookworm-slim
+WORKDIR /workspace/services/social-service
+COPY services/social-service/package.json services/social-service/package-lock.json ./
+RUN npm ci --omit=dev
+COPY services/social-service/src ./src
+COPY services/social-service/scripts ./scripts
+COPY services/social-service/sql ./sql
+COPY rpc /workspace/rpc
+COPY services/progress-service/proto/progress.proto /workspace/services/progress-service/proto/progress.proto
+ENV NODE_ENV=production
+ENV PORT=3004
+USER node
+EXPOSE 3004 50054
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=10 CMD ["node", "scripts/healthcheck.js"]
+CMD ["node", "src/server.js"]
