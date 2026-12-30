@@ -9,8 +9,17 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+      - name: Checkout (SHA-256 repository)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          git -c "http.extraheader=AUTHORIZATION: basic $AUTH" fetch -q origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
       - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --redact
 
   python:
@@ -23,7 +32,17 @@ jobs:
       run:
         working-directory: services/${{ matrix.service }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (SHA-256 repository)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          git -c "http.extraheader=AUTHORIZATION: basic $AUTH" fetch -q origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -r requirements.txt pytest ruff bandit pip-audit
@@ -44,7 +63,17 @@ jobs:
       run:
         working-directory: services/social-service
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (SHA-256 repository)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          git -c "http.extraheader=AUTHORIZATION: basic $AUTH" fetch -q origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
       - uses: actions/setup-node@v4
         with: { node-version: "24" }
       - run: npm ci
@@ -62,7 +91,17 @@ jobs:
       matrix:
         service: [content-service, social-service]
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (SHA-256 repository)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          git -c "http.extraheader=AUTHORIZATION: basic $AUTH" fetch -q origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
       - run: docker build -t ci-image services/${{ matrix.service }}
       - name: Image scan
         # pinned to a commit because Trivy tags were hijacked in March 2026
